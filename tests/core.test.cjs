@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const context={window:{}};vm.createContext(context);
-for(const file of ['data.js','mock-exams.js','core.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',file),'utf8'),context);
+for(const file of ['catalog-security.js','catalog-resilience.js','catalog-performance.js','catalog-cost.js','data.js','mock-exams.js','core.js','learning.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../dist',file),'utf8'),context);
 const {questions}=context.window.CloudSprintBank,C=context.window.CloudSprintCore;
 test('65 unique questions follow AWS response formats and have complete analysis',()=>{
   assert.equal(questions.length,65);assert.equal(new Set(questions.map(q=>q.id)).size,65);
@@ -19,7 +19,7 @@ test('65 unique questions follow AWS response formats and have complete analysis
     assert.equal(new URL(q.source).hostname,'docs.aws.amazon.com');
     counts[q.domain]=(counts[q.domain]||0)+1;
   }
-  assert.deepEqual(counts,{cost:13,resilience:17,performance:15,security:20});
+  assert.deepEqual(counts,{security:20,resilience:17,performance:15,cost:13});
   for(const topic of new Set(questions.map(q=>q.topic))){const items=questions.filter(q=>q.topic===topic);assert.ok(items.some(q=>q.correct.length===1),topic);assert.ok(items.some(q=>q.correct.length>1),topic+' needs multiple-response practice');}
 });
 test('randomized options preserve the correct text and explanations',()=>{
@@ -99,5 +99,44 @@ test('late and invalid answer writes cannot alter an attempt; exact-set grading 
     for(const q of s.questions)assert.equal(C.setAnswers(s,q.id,q.correct,1001),true);
     assert.equal(C.grade(s).percent,100);
     s.finishedAt=1002;assert.equal(C.setAnswers(s,single.id,[],1003),false);
+  }
+});
+
+const L=context.window.CloudSprintLearning;
+test('retention requires unaided successes separated by time; solutions revealed in practice do not establish mastery',()=>{
+  const now=1700000000000;
+  let card=L.record(null,true,false,now);
+  assert.equal(card.streak,1);assert.equal(card.dueAt,now+L.DAY);
+  card=L.record(card,true,false,now+60000);assert.equal(card.streak,1);assert.equal(card.dueAt,now+L.DAY);
+  card=L.record(card,true,false,now+L.DAY);assert.equal(card.streak,2);
+  card=L.record(card,true,false,now+4*L.DAY);assert.equal(card.streak,3);assert.equal(L.status(card,now+4*L.DAY),'retained');
+  card=L.record(card,true,true,now+5*L.DAY);assert.equal(card.streak,0);assert.equal(card.assisted,true);
+  assert.equal(card.dueAt,now+5*L.DAY+600000);
+  card=L.record(card,false,false,now+6*L.DAY);assert.equal(card.streak,0);assert.equal(card.correct,false);
+});
+test('adaptive selection mixes due reviews with unseen questions, respects topic pools, and avoids duplicate questions',()=>{
+  const now=1700000000000,mastery={};
+  for(const q of questions.slice(0,20))mastery[q.id]={correct:false,lastAt:now-L.DAY,dueAt:now-1000};
+  for(const q of questions.slice(20,40))mastery[q.id]={correct:true,streak:4,lastAt:now,dueAt:now+L.DAY};
+  const picked=L.select(questions,mastery,10,now,()=>0.5);
+  assert.equal(picked.length,10);assert.equal(new Set(picked.map(q=>q.id)).size,10);
+  assert.ok(picked.filter(q=>!mastery[q.id]).length>=3,'new material remains available despite review backlog');
+  assert.ok(picked.filter(q=>mastery[q.id]?.dueAt<now).length>=5,'due reviews receive priority');
+  const subset=questions.filter(q=>q.topic==='networking');
+  assert.ok(L.select(subset,mastery,65,now).every(q=>q.topic==='networking'));
+  assert.equal(L.select([],mastery,10,now).length,0);
+});
+test('content revision has substantive contexts, competing designs, accepted limitations, and visual review data',()=>{
+  for(const q of exams.flatMap(e=>e.questions)){
+    const text=C.segments(q.stem).map(s=>s.text).join(' ');
+    assert.ok(text.split(/\s+/).length>=60,q.id+' context too short');
+    assert.ok(!/brand palette|renovated office|root access key|public S3 bucket containing credentials/i.test(text+' '+q.options.map(o=>o.text).join(' ')),q.id+' implausible filler');
+    assert.ok(q.decision.length>40&&q.caveat.length>30,q.id+' decision and trade-off');
+    assert.ok(q.diagram.length>=2,q.id+' missing visual flow');
+    for(const option of q.options)assert.ok(option.fit.length>20&&option.tradeoff.length>25,q.id+' comparison missing');
+  }
+  for(const family of context.window.CloudSprintBank.families){
+    assert.equal(family.cases.length,5);
+    assert.ok(new Set(family.cases.map(c=>JSON.stringify(c[1]))).size>=3,family.id+' cases should change the decision');
   }
 });

@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node scripts/serve.cjs",
     "test": "node --test tests/core.test.cjs",
-    "test:browser": "node tests/browser.cjs"
+    "test:browser": "node tests/browser.cjs && node tests/learning-browser.cjs",
+    "launch": "node scripts/launch.cjs",
+    "check:links": "node --use-system-ca --use-env-proxy scripts/check-links.cjs",
+    "test:learning": "node tests/learning-browser.cjs"
   },
   "keywords": [],
   "author": "",

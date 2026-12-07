@@ -5,3 +5,7 @@ playwright-report/
 *.tar.gz
 *.zip
 .openai/local-state/
+.env
+.env.*
+!.env.example
+*.log
