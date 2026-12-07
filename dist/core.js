@@ -26,6 +26,18 @@
     return {...question,options,correct:newCorrect};
   });
   const remaining = (session, now=Date.now()) => session.deadline ? Math.max(0,session.deadline-now) : null;
+  const createMock = (exam, now=Date.now(), random=Math.random) => {
+    if(exam.questions.length!==65||exam.minutes!==130)throw new Error('A full mock requires 65 questions and 130 minutes.');
+    return {id:globalThis.crypto?.randomUUID?.()||`${exam.id}-${now}-${random()}`,mode:'exam',strict:true,
+      examId:exam.id,examName:`SAA-C03 ${exam.title.toLowerCase()}`,topic:'all',questions:prepare(exam.questions,random),
+      answers:{},revealed:[],flags:[],startedAt:now,deadline:now+exam.minutes*60000,index:0};
+  };
+  const setAnswers = (session, questionId, answers, now=Date.now()) => {
+    const q=session.questions.find(q=>q.id===questionId);
+    if(!q||session.finishedAt!==undefined||remaining(session,now)===0||session.revealed.includes(questionId))return false;
+    if(new Set(answers).size!==answers.length||answers.length>q.correct.length||answers.some(id=>!q.options.some(o=>o.id===id)))return false;
+    session.answers[questionId]=[...answers];return true;
+  };
   const grade = session => {
     const rows=session.questions.map(q=>({id:q.id,topic:q.topic,domain:q.domain,correct:correct(q,session.answers[q.id]||[]),answered:!!session.answers[q.id]?.length}));
     const total=rows.length, right=rows.filter(r=>r.correct).length, answered=rows.filter(r=>r.answered).length;
@@ -34,5 +46,5 @@
   const formatTime = ms => {
     const seconds=Math.ceil(Math.max(0,ms)/1000); return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
   };
-  window.CloudSprintCore={shuffle,equal,correct,segments,prepare,remaining,grade,formatTime};
+  window.CloudSprintCore={shuffle,equal,correct,segments,prepare,remaining,createMock,setAnswers,grade,formatTime};
 })();
