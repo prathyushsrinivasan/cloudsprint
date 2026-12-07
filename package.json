@@ -1,0 +1,18 @@
+{
+  "name": "cloudsprint",
+  "version": "1.0.0",
+  "description": "SAA-C03 topic practice and timed exam simulator",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/serve.cjs",
+    "test": "node --test tests/core.test.cjs",
+    "test:browser": "node tests/browser.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}
